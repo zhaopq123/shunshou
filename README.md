@@ -1,4 +1,4 @@
-# 顺手 · ShunShou
+﻿# 顺手 · ShunShou
 
 让电脑通过局域网操控安卓手机：**读屏、点击、输入、滑动、截图**。
 不用插数据线，不用开开发者模式，不用装 Appium。
@@ -28,7 +28,7 @@
 | 目录 | 是什么 | 技术栈 |
 |---|---|---|
 | `app/` | 手机端「顺手」：无障碍服务 + 前台保活 + 局域网 HTTP | Kotlin，零第三方依赖，minSdk 24 |
-| `skill/手机控制/` | 电脑端命令行 `ph`：读屏、点击、批量、截图、OCR | Python 3.9+，可选 uiautomator2 |
+| `skill/顺手/` | 电脑端命令行 `ph`：读屏、点击、批量、截图、OCR | Python 3.9+，可选 uiautomator2 |
 | `docs/` | 协议契约、接入指引、机型能力阶梯 | — |
 
 两端靠 `docs/PROTOCOL.md` 里的 HTTP 契约耦合，**必须同版本使用**。
@@ -57,7 +57,7 @@ HyperOS/MIUI 若提示"受限设置/未知来源"，见 [`docs/INSTALL.md`](docs
 **4. 电脑端找手机**
 
 ```bash
-cd skill/手机控制
+cd skill/顺手
 pip install uiautomator2          # 可选：装了会更快；不装也能用
 python scripts/phone.py agent-find --save
 ```
@@ -139,7 +139,7 @@ curl -X POST -H "x-agent-token: 1234" -d '{"key":"back"}'  http://192.168.3.61:8
 | `POST /restart` | **自愈**：无障碍半绑定时重绑（v24） |
 | `POST /self-update` | 手机自己下 APK 静默覆盖（v23） |
 
-完整命令与选择器规则见 [`skill/手机控制/SKILL.md`](skill/手机控制/SKILL.md)。
+完整命令与选择器规则见 [`skill/顺手/SKILL.md`](skill/顺手/SKILL.md)。
 
 ---
 
@@ -234,7 +234,7 @@ app/                  Android 工程（Gradle）
     MainActivity.kt   界面（概览 / 权限 / 设置 三页）+ 无障碍半绑定自检
     GrantCenter.kt    权限中心：一键开/关，逐项状态与跳转
     Caps.kt           文件互传、装 APK、开任意入口、应用清单、设置读写、剪贴板、音量
-skill/手机控制/       电脑端技能包
+skill/顺手/       电脑端技能包
   scripts/phone.py    全部 CLI
   SKILL.md            命令表与踩坑记录
 docs/
@@ -250,7 +250,7 @@ docs/
 - [协议契约](docs/PROTOCOL.md)
 - [接入新手机](docs/INSTALL.md)
 - [机型兼容性](docs/COMPATIBILITY.md)
-- [命令表与踩坑](skill/手机控制/SKILL.md)
+- [命令表与踩坑](skill/顺手/SKILL.md)
 
 ---
 
