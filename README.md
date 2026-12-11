@@ -43,10 +43,10 @@
 adb install -r 顺手.apk          # 或把 APK 传到手机点开安装
 ```
 
-**2. 打开「顺手」，记下屏幕上显示的地址**（形如 `192.168.3.48:8712`），点「生成 token」并把那串字符存到电脑：
+**2. 打开「顺手」，记下屏幕上显示的地址**（形如 `192.168.3.48:8712`），点「生成 token」（4 位数字）存到电脑：
 
 ```bash
-mkdir -p ~/.phone && printf '%s' '<token>' > ~/.phone/agent_token
+mkdir -p ~/.phone && printf '%s' '1234' > ~/.phone/agent_token
 ```
 
 **3. 开启权限**：打开「顺手」→「权限」页 → **一键开启全部**。
@@ -76,29 +76,68 @@ python scripts/phone.py shot a.png --scale 0.6
 ## 常用命令
 
 ```
-ph ui [--summary] [--filter 词] [--clickable]   看屏幕上有什么
-ph tap <文字> [--nth N] [--list]                按文字/描述/id 点
-ph type <文字>                                   输入（中文也行，不用切输入法）
-ph scroll down|up [次数]                         滑动
-ph key back|home|recents                         按键
+ph version                                       看端侧 build / versionCode / 别名 / token 状态
+ph view [--interactive]                          **零截图屏幕地图**（Agent 首选，比 ui 省 80% token）
+ph act <序号>                                     按屏幕地图里的 [N] 精准点
+ph ui [--summary] [--filter 词] [--clickable]    看屏幕上有什么（完整元素树）
+ph tap <文字> [--nth N] [--list]                 按文字/描述/id 点
+ph type <文字>                                    输入（中文也行，不用切输入法）
+ph scroll down|up [次数]                          滑动
+ph key back|home|recents                          按键
 ph shot a.png [--scale 0.6] [--crop x1,y1,x2,y2] 截图
-ph fp [--wait 8]                                 页面指纹；--wait 等页面变化
-ph batch steps.txt                               多步一次跑完，失败即停
-ph agent-find [--save]                           扫描局域网找手机
-ph agents                                        列出已登记的手机
+ph fp [--wait 8]                                  页面指纹；--wait 等页面变化
+ph batch steps.txt                                多步一次跑完，失败即停
+ph restart                                        自愈：覆盖安装后无障碍半绑定，等价设置里关→开
+ph self-update <apk-url>                          让手机自己下载 APK 静默覆盖安装
+ph agent-find [--save]                            扫描局域网找手机（同时写 config.agent_host）
+ph agents                                         列出已登记的手机
 
-ph push 本地文件 [--as 手机名]                    推到手机「下载/顺手」
-ph pull 手机文件名 [--out 本地名]                  从手机取回
-ph files                                         列手机上已推的文件
-ph install app.apk                               推到手机并拉起系统安装器
-ph apps [关键词]                                  列应用（label + 包名）
-ph app <包名>                                     直接启动应用
-ph open <url|包名|动作>                           开链接 / 开应用 / 跳系统页
+ph push 本地文件 [--as 手机名]                     推到手机「下载/顺手」
+ph pull 手机文件名 [--out 本地名]                   从手机取回
+ph files                                          列手机上已推的文件
+ph install app.apk                                推到手机并拉起系统安装器
+ph apps [关键词]                                   列应用（label + 包名）
+ph app <包名>                                      直接启动应用
+ph open <url|包名|动作>                            开链接 / 开应用 / 跳系统页
 ph get  secure accessibility_enabled              读系统设置
 ph set  system screen_brightness 128              写系统设置
-ph clip [文字]                                    读/写剪贴板
+ph clip [文字]                                     读/写剪贴板
 ph volume [up|down|0~100] [--stream music]        调音量
 ```
+
+### 零截图 Agent 通道（v23+）
+
+Agent 不需要截图，只要两条请求就能完成一次操作：
+
+```bash
+# 1. 拿屏幕地图：返回节点序号 + 文本 + bounds + 可点击标记
+curl -H "x-agent-token: 1234" 'http://192.168.3.61:8712/agent_view?interactive_only=1'
+# 前台: com.tencent.mm  分辨率: 720x1640  epoch: 251
+# 总节点: 86  可见: 86  可交互: 10
+# [3] Button "发送"       bbox=(600,1500)-(700,1560) click=true
+# [7] TextView "返回"     bbox=(0,60)-(60,120)       click=true
+
+# 2. 按序号点（不是按坐标）
+curl -X POST -H "x-agent-token: 1234" -d '{"index":3}' http://192.168.3.61:8712/act
+
+# 写字 / 返回 / 滑动
+curl -X POST -H "x-agent-token: 1234" -d '{"text":"你好"}' http://192.168.3.61:8712/text
+curl -X POST -H "x-agent-token: 1234" -d '{"key":"back"}'  http://192.168.3.61:8712/key
+```
+
+| 端点 | 用途 |
+|---|---|
+| `GET /agent_view` | 屏幕地图（节点树 + 可交互元素） |
+| `GET /fingerprint` | 32 字节页面指纹，廉价判断页面变没变 |
+| `GET /version` | build / versionCode / 别名 / token 状态 |
+| `GET /selftest` | 9 项自检（无障碍/窗口/根节点/HTTP/分辨率…） |
+| `POST /act` | 按序号精准点（走 dispatchGesture） |
+| `POST /tap` | 按坐标点（自绘界面兜底） |
+| `POST /text` | 写文字（ACTION_SET_TEXT，回读确认） |
+| `POST /swipe` | 滑动 |
+| `POST /key` | back / home / recents / notifications |
+| `POST /restart` | **自愈**：无障碍半绑定时重绑（v24） |
+| `POST /self-update` | 手机自己下 APK 静默覆盖（v23） |
 
 完整命令与选择器规则见 [`skill/手机控制/SKILL.md`](skill/手机控制/SKILL.md)。
 
@@ -157,9 +196,21 @@ ph -d 0a11ec36 ui --summary   # 也可以用机器 ID 前缀
 - `FLAG_SECURE` 页面（支付、密码）截不到图，这是系统限制
 - 纯血鸿蒙 HarmonyOS NEXT 与 iOS 不支持
 - Android 7.0 以下没有手势注入，只能控件级点击
-- **静默安装 / 静默卸载**：无障碍服务没有 `INSTALL_PACKAGES`，只能把安装页拉起来让人点最后一下
+- **装别的 App 要人点最后一下**：无障碍没有 `INSTALL_PACKAGES`，只能拉起安装页
+  （但**更新自己**可以静默：`/self-update` 走 PackageInstaller 会话，v23+）
 - **WiFi / 蓝牙开关**：Android 10+ 普通 App 不能直接改，只能跳设置面板；音量可以（AudioManager 免权限）
 - 电源键、硬件键的"长按"仍需要 adb
+
+### v24 已修复的坑：覆盖安装后"无障碍半绑定"
+
+覆盖安装后系统不会重新 bind 已有服务，服务实例拿到的 `AccessibilityServiceInfo` 是空壳
+（`eventTypes=0`、`flags=0`），表现为：设置里开关显示"已启用"，但读屏、截图全报 `NO_ROOT`。
+
+v24 的修法：
+1. HTTP 服务提前到 `onCreate` 启动（否则 `onServiceConnected` 不跑，HTTP 也起不来，连自愈都调不到）
+2. 新增 `POST /restart`：把本服务从 enabled 列表摘掉再写回，等价于用户去设置里关→开一次
+3. App 启动时自检 `eventTypes == 0` 自动 rebind，用户无感
+4. XML 补齐 `flagIncludeNotImportantViews`（Android 14+ 起 `setServiceInfo` 只能降不能升，flag 必须以 XML 为准）
 
 ---
 
@@ -177,9 +228,10 @@ ph -d 0a11ec36 ui --summary   # 也可以用机器 ID 前缀
 ```
 app/                  Android 工程（Gradle）
   app/src/main/java/com/zpq/phoneagent/
-    AgentService.kt   无障碍服务 + HTTP 服务端 + 动作执行
+    AgentService.kt   无障碍服务 + HTTP 服务端 + 动作执行 + /restart 自愈
+    SelfUpdateReceiver.kt  APK 自更新安装完成回调
     UiTree.kt         节点树 → 与 uiautomator 同 schema 的 XML
-    MainActivity.kt   界面（概览 / 权限 / 设置 三页）
+    MainActivity.kt   界面（概览 / 权限 / 设置 三页）+ 无障碍半绑定自检
     GrantCenter.kt    权限中心：一键开/关，逐项状态与跳转
     Caps.kt           文件互传、装 APK、开任意入口、应用清单、设置读写、剪贴板、音量
 skill/手机控制/       电脑端技能包
