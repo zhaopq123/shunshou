@@ -1,0 +1,97 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <!-- 局域网 HTTP：PC 侧 AgentTransport 用它下发指令 -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+
+    <!-- 常驻：前台服务 + 通知（API 33+ 通知需运行时申请，未授予也能 startForeground，只是看不见） -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <!-- /wake 解滑动锁用；密码锁解不开，也不需要 -->
+    <uses-permission android:name="android.permission.DISABLE_KEYGUARD" />
+
+    <!-- 文件互传：默认只写自己的目录 + 媒体库；MANAGE_EXTERNAL_STORAGE 由向导按需授予（不默认申请） -->
+    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
+    <uses-permission android:name="android.permission.READ_MEDIA_VIDEO" />
+
+    <!-- 应用清单与安装（v15）：列全部应用要 QUERY_ALL_PACKAGES；
+         拉起安装器要 REQUEST_INSTALL_PACKAGES，MIUI 上还需在应用详情里允许「安装未知应用」 -->
+    <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES"
+        tools:ignore="QueryAllPackagesPermission" />
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+
+    <!-- 权限中心：有这两项才能「一键开/关」直写系统设置，而不是只把人送到设置页。
+         WRITE_SECURE_SETTINGS 只能靠 adb 一次性授予（pm grant），普通安装点不出来。 -->
+    <uses-permission android:name="android.permission.WRITE_SECURE_SETTINGS"
+        tools:ignore="ProtectedPermissions" />
+    <uses-permission android:name="android.permission.WRITE_SETTINGS" />
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+
+    <application
+        android:label="@string/app_name"
+        android:icon="@drawable/ic_launcher"
+        android:roundIcon="@drawable/ic_launcher"
+        android:allowBackup="false"
+        android:supportsRtl="true"
+        android:usesCleartextTraffic="true"
+        android:theme="@android:style/Theme.DeviceDefault.NoActionBar">
+
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:label="@string/app_name">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <!-- 唯一的服务：既是无障碍服务（读树/动作），也是前台保活与 HTTP 服务端。
+             必须单独给 label：无障碍列表显示的是这个，不是应用名。 -->
+        <service
+            android:name=".AgentService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse"
+            android:label="@string/service_name"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/agent_accessibility" />
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="lan-ui-automation-agent" />
+        </service>
+
+        <!-- 极简输入法：零 adb 下往自绘/WebView 输入框写字的唯一可靠通道。
+             不画键盘，只在被选中时用 InputConnection.commitText 注入文字，用完切回原输入法。 -->
+        <service
+            android:name=".AgentImeService"
+            android:exported="true"
+            android:label="顺手输入"
+            android:permission="android.permission.BIND_INPUT_METHOD">
+            <intent-filter>
+                <action android:name="android.view.inputmethod.InputMethod" />
+            </intent-filter>
+            <meta-data
+                android:name="android.view.im"
+                android:resource="@xml/agent_ime" />
+        </service>
+
+        <!-- PackageInstaller session commit 回调：收到 INSTALL_ACTION 后拉起 App 完成覆盖。
+             不要加 android:permission——广播由系统代我们发出，要求发送方持有 BIND_PACKAGE_VERIFIER
+             会让回调永远收不到。 -->
+        <receiver android:name=".SelfUpdateReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.zpq.phoneagent.INSTALL_ACTION" />
+            </intent-filter>
+        </receiver>
+    </application>
+</manifest>
